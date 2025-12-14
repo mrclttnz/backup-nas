@@ -1,0 +1,71 @@
+#!/bin/bash
+
+
+# if $CLOUD_BACKUP_USERNAME is empty or $CLOUD_BACKUP_PASSWORD is empty stop the script
+if [ -z "$CLOUD_BACKUP_USERNAME" ] || [ -z "$CLOUD_BACKUP_PASSWORD" ]; then
+    echo "Please set the username and password in the environment variables CLOUD_BACKUP_USERNAME and CLOUD_BACKUP_PASSWORD, then run the script again"
+    exit 1
+fi
+
+# if $CLOUD_BACKUP_FTP_SITE is empty or $CLOUD_BACKUP_FTP_FOLDER is empty stop the script
+if [ -z "$CLOUD_BACKUP_FTP_SITE" ] || [ -z "$CLOUD_BACKUP_FTP_FOLDER" ]; then
+    echo "Please set the FTP information in the environment variables CLOUD_BACKUP_FTP_SITE and CLOUD_BACKUP_FTP_FOLDER, then run the script again"
+    exit 1
+fi
+
+
+# if $BACKUP_SOURCE_FOLDER is empty stop the script
+if [ -z "$BACKUP_SOURCE_FOLDER" ]; then
+    echo "Please set the source folder in the environment variable BACKUP_SOURCE_FOLDER, then run the script again"
+    exit 1
+fi
+
+
+# if $LOGS_FOLDER is empty stop the script
+if [ -z "$LOGS_FOLDER" ]; then
+    echo "Please set the source folder in the environment variable LOGS_FOLDER, then run the script again"
+    exit 1
+fi
+
+if [ "$1" == "" ]; then
+    echo "You need to provide a valid mount name for the backup (e.g. marco or nadia or...)"
+    exit 1
+fi
+
+backup_mount=$1
+
+LOGS_PREFIX=mirror-nas-
+LOG_FILE=${LOGS_FOLDER}/${LOGS_PREFIX}${backup_mount}-$(date '+%Y%m%d-%H%M%S%3N').log
+
+
+if [ ! -d "${BACKUP_SOURCE_FOLDER}/${backup_mount}" ]; then
+    echo "ERROR: can't find a valid path at ${BACKUP_SOURCE_FOLDER}/${backup_mount}"
+    exit 1
+fi
+
+echo "Starting mirror of ${BACKUP_SOURCE_FOLDER}/${backup_mount} to ftp://${CLOUD_BACKUP_FTP_SITE}${CLOUD_BACKUP_FTP_FOLDER}/${backup_mount}"
+
+lftp -c "set sftp:auto-confirm yes; \
+            set ssl:verify-certificate no; \
+            set ftp:list-options -a; \
+            lcd ${BACKUP_SOURCE_FOLDER}/${backup_mount}/; \
+            open ftp://${CLOUD_BACKUP_USERNAME}:${CLOUD_BACKUP_PASSWORD}@${CLOUD_BACKUP_FTP_SITE}; \
+            cd ${CLOUD_BACKUP_FTP_FOLDER}/${backup_mount}; \
+            mirror --reverse \
+                --delete \
+                --parallel=2 \
+                --no-perms \
+                --no-umask \
+                --exclude '@Recently-Snapshot/' \
+                --exclude '@Recycle/' \
+                --exclude '.streams/' \
+                --log="${LOG_FILE}" \
+                ./
+                ; \
+        "
+
+TRANSFERRED_FILES=$(grep -c '^get ' "${LOG_FILE}")
+DELETED_FILES=$(grep -c '^rm ' "${LOG_FILE}")
+echo "Transferred Files: ${TRANSFERRED_FILES}  -  Deleted Files: ${DELETED_FILES}"
+
+echo "Finished mirror of ${BACKUP_SOURCE_FOLDER}/${backup_mount}"

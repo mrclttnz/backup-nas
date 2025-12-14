@@ -1,0 +1,16 @@
+services:
+  mirror-nas:
+    image: mrclttnz/mirror-nas:0.1
+    container_name: mirror-nas
+    volumes:
+      - /etc/ssl:/etc/ssl:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /share/containers-config/mirror-nas/logs:/logs
+      - /share:/nas-mounts:ro
+    env_file:
+      - /share/containers-config/mirror-nas/.env
+    environment:
+      - BACKUP_SOURCE_FOLDER=/nas-mounts
+      - BACKUP_MOUNTS=anna,elena,nadia,marco,fotografie,registrazioni
+      - LOGS_FOLDER=/logs
+    command: tail -f /dev/null

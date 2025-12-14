@@ -1,0 +1,21 @@
+#!/bin/bash
+
+if [ -z "$1" ]; then
+    echo "Error: No mount name provided for the mirror"
+    exit 1
+fi
+
+mirror_each_mount() {
+    IFS=',' read -ra MOUNTS <<< "$1"
+    for mount in "${MOUNTS[@]}"; do
+        mount=$(echo "$mount" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+        if [ -z "$mount" ]; then
+            continue
+        fi
+        echo "Processing: $mount"
+        mirror-cloud-mount-nas "$mount"
+    done
+}
+
+mirror_each_mount "$1"
+
